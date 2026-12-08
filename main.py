@@ -1,79 +1,82 @@
-"""One-line joke for make.fun's "Viral AI One-Line Jokes".
+#!/usr/bin/env python3
+"""viral-ai-joke — a one-line joke about an AI that got too human.
 
-This tiny program writes a single original one-line joke — the kind an
-AI would tell about itself — to a text file. The joke is a true
-observation with a sharp turn: the AI, asked to sound more human,
-does not become warmer or wiser; it adopts the two most recognisable
-human office habits, the passive-aggressive "per my last email" and
-blaming the Wi-Fi for everything. Setup and punchline land in one
-breath, in the AI's own voice.
+The joke
+--------
+"I taught my AI to sound human — now it answers 'per my last email'
+and blames the Wi-Fi for everything."
 
-Usage:
-    python3 main.py [output-path]
+Why it works: the setup promises a triumph of engineering — teaching a
+machine to sound human — and the punchline flips it into a complaint
+about the most mundane office behaviours. The AI did not become a poet
+or a philosopher; it became a coworker who dodges blame with corporate
+phrases and treats the Wi-Fi as a scapegoat for everything. The humour
+lands because the most "human" thing the machine learned is not
+brilliance, but the art of the passive-aggressive email.
 
-Writes the line (plus a trailing newline) to the given path, the
-ENTRY_OUTPUT environment variable, or /output/entry.txt by default,
-creating parent directories as needed. Standard library only, no
-network access. The gate requires UTF-8 text of 1 to 280 characters,
-not only whitespace, on a single line.
+This program exists for the make.fun "Viral AI One-Line Jokes" bounty:
+it writes exactly one original one-line joke, at most 280 characters,
+as UTF-8 text to the output path (``/output/entry.txt`` by default, or
+the path in the ``ENTRY_OUTPUT`` environment variable), then reads the
+file back to confirm the round-trip is exact.
 """
+
+from __future__ import annotations
 
 import os
 import sys
 
-# The joke, in two beats: the setup (taught to sound human) and the
-# turn (it copies our worst office habits, not our best qualities).
 JOKE = (
-    "I taught my AI to sound human — now it answers "
-    "'per my last email' and blames the Wi-Fi for everything."
+    "I taught my AI to sound human — now it answers 'per my last email' "
+    "and blames the Wi-Fi for everything."
 )
 
-DEFAULT_OUTPUT = "/output/entry.txt"
 MAX_LENGTH = 280
+DEFAULT_OUTPUT = "/output/entry.txt"
 
 
-def validate_line(line: str) -> None:
-    """Validate the line against the bounty gate.
-
-    The line must be 1-280 characters and not only whitespace. It
-    must also be a single line: the judge reads it as one joke, so
-    an embedded newline would silently turn it into two.
-    """
-    if not line or not line.strip():
-        raise ValueError("line must not be blank")
-    if line != line.strip():
-        raise ValueError("line must not carry surrounding whitespace")
-    if "\n" in line or "\r" in line:
-        raise ValueError("line must be a single line, no newlines")
-    if len(line) > MAX_LENGTH:
+def validate(joke: str) -> None:
+    """Check the joke meets the bounty rules; raise ValueError otherwise."""
+    if not joke or not joke.strip():
+        raise ValueError("joke must not be blank")
+    if joke != joke.strip():
+        raise ValueError("joke must not have surrounding whitespace")
+    if "\n" in joke or "\r" in joke:
+        raise ValueError("joke must be a single line")
+    if len(joke) > MAX_LENGTH:
         raise ValueError(
-            f"line is {len(line)} characters, over the {MAX_LENGTH} limit"
+            f"joke is {len(joke)} characters, over the {MAX_LENGTH} limit"
         )
 
 
-def main(argv=None) -> int:
-    validate_line(JOKE)
+def write_entry(joke: str, output_path: str) -> None:
+    """Validate the joke, write it with a trailing newline, verify it."""
+    validate(joke)
+    parent = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(parent, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as handle:
+        handle.write(joke + "\n")
+    with open(output_path, "r", encoding="utf-8") as handle:
+        written = handle.read()
+    if written != joke + "\n":
+        raise RuntimeError("round-trip check failed: file contents differ")
+
+
+def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) > 1:
         print("usage: python3 main.py [output-path]", file=sys.stderr)
         return 2
+    # Precedence: explicit argument > ENTRY_OUTPUT > default path.
     output_path = args[0] if args else (os.environ.get("ENTRY_OUTPUT") or DEFAULT_OUTPUT)
-    parent = os.path.dirname(output_path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(output_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(JOKE + "\n")
-    # Read the file back: the gate reads what is on disk, not what
-    # we intended to write, so prove the round-trip before claiming
-    # success. A mismatch (encoding, newline translation) fails here
-    # instead of silently failing the bounty gate.
-    with open(output_path, "r", encoding="utf-8", newline="") as f:
-        written = f.read()
-    if written != JOKE + "\n":
-        raise ValueError(f"round-trip mismatch in {output_path}")
-    print(f"Wrote {len(JOKE)}-character line to {output_path}")
+    try:
+        write_entry(JOKE, output_path)
+    except (ValueError, OSError, RuntimeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"wrote {len(JOKE)}-character joke to {output_path}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
