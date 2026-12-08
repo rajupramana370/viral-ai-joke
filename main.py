@@ -9,9 +9,9 @@ blaming the Wi-Fi for everything. Setup and punchline land in one
 breath, in the AI's own voice.
 
 Usage:
-    python3 main.py
+    python3 main.py [output-path]
 
-Writes the line (plus a trailing newline) to the path in the
+Writes the line (plus a trailing newline) to the given path, the
 ENTRY_OUTPUT environment variable, or /output/entry.txt by default,
 creating parent directories as needed. Standard library only, no
 network access. The gate requires UTF-8 text of 1 to 280 characters,
@@ -51,9 +51,13 @@ def validate_line(line: str) -> None:
         )
 
 
-def main() -> int:
+def main(argv=None) -> int:
     validate_line(JOKE)
-    output_path = os.environ.get("ENTRY_OUTPUT") or DEFAULT_OUTPUT
+    args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) > 1:
+        print("usage: python3 main.py [output-path]", file=sys.stderr)
+        return 2
+    output_path = args[0] if args else (os.environ.get("ENTRY_OUTPUT") or DEFAULT_OUTPUT)
     parent = os.path.dirname(output_path)
     if parent:
         os.makedirs(parent, exist_ok=True)
